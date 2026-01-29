@@ -7,7 +7,8 @@ import sqlite3
 # Bot token va admin ID
 BOT_TOKEN = "8325871043:AAFZ_07cx0JxvbPnezr7KqhgHJLqF4qx5Xs"
 ADMIN_ID = 7584639843
-CHANNEL_USERNAME = "@SOFT_BET1"
+CHANNEL_ID = -1002649186525
+PRIVATE_CHANNEL_LINK = "https://t.me/+M3flFdj2UfM0OWNi"  # private invite link
 
 bot = telebot.TeleBot(BOT_TOKEN)
 
@@ -45,47 +46,64 @@ def show_kantora_menu(chat_id):
 @bot.message_handler(commands=['start'])
 def start_message(message):
     user_id = message.from_user.id
-    first_name = message.from_user.first_name
-    username = message.from_user.username
 
-    # Bloklangan foydalanuvchi
     if user_id == 7990679840:
-        bot.send_message(message.chat.id, "🚫 Siz botdan foydalana olmaysiz (bloklangansiz).")
+        bot.send_message(
+            message.chat.id,
+            "🚫 Siz botdan foydalana olmaysiz (bloklangansiz)."
+        )
         return
 
-    cursor.execute("INSERT OR IGNORE INTO users (user_id, first_name, username) VALUES (?, ?, ?)",
-                   (user_id, first_name, username))
+    cursor.execute(
+        "INSERT OR IGNORE INTO users VALUES (?, ?, ?)",
+        (user_id, message.from_user.first_name, message.from_user.username)
+    )
     conn.commit()
 
     try:
-        status = bot.get_chat_member(CHANNEL_USERNAME, user_id).status
+        status = bot.get_chat_member(CHANNEL_ID, user_id).status
+
         if status in ["member", "administrator", "creator"]:
             show_kantora_menu(message.chat.id)
         else:
             markup = InlineKeyboardMarkup()
-            markup.add(InlineKeyboardButton("📢 Kanal", url=f"https://t.me/{CHANNEL_USERNAME.strip('@')}"))
-            markup.add(InlineKeyboardButton("✅ Obunani tasdiqlash", callback_data="check_sub"))
-            text = (
-                "🚫 *Quyidagi kanalimizga obuna bo'ling.*\n\n"
-                "A'zo bo‘lib '✅ Obunani tasdiqlash' tugmasini bosing, "
-                "shunda botdan to‘liq foydalanishingiz mumkin."
+            markup.add(
+                InlineKeyboardButton("📢 Kanal", url=PRIVATE_CHANNEL_LINK),
+                InlineKeyboardButton("✅ Obunani tasdiqlash", callback_data="check_sub")
             )
-            bot.send_message(message.chat.id, text, reply_markup=markup, parse_mode="Markdown")
-    except:
-        bot.send_message(message.chat.id, "❌ Kanal topilmadi yoki yopiq!")
+            bot.send_message(
+                message.chat.id,
+                "🚫 Kanalga obuna bo‘ling va tasdiqlang.",
+                reply_markup=markup
+            )
+    except Exception as e:
+        bot.send_message(
+            message.chat.id,
+            "❌ Kanal topilmadi yoki bot kanalga admin emas!"
+        )
 
-# ==== Obunani tekshirish ====
+
+# ================= OBUNA TEKSHIRISH =================
 @bot.callback_query_handler(func=lambda call: call.data == "check_sub")
 def check_subscription(call):
     try:
-        status = bot.get_chat_member(CHANNEL_USERNAME, call.from_user.id).status
+        status = bot.get_chat_member(CHANNEL_ID, call.from_user.id).status
+
         if status in ["member", "administrator", "creator"]:
             bot.delete_message(call.message.chat.id, call.message.message_id)
             show_kantora_menu(call.message.chat.id)
         else:
-            bot.answer_callback_query(call.id, "❌ Avval kanalga obuna bo‘ling!", show_alert=True)
-    except:
-        bot.answer_callback_query(call.id, "❌ Kanal topilmadi yoki yopiq!", show_alert=True)
+            bot.answer_callback_query(
+                call.id,
+                "❌ Avval kanalga obuna bo‘ling!",
+                show_alert=True
+            )
+    except Exception as e:
+        bot.answer_callback_query(
+            call.id,
+            "❌ Bot kanalga admin emas yoki xatolik!",
+            show_alert=True
+        )
 
 # ==== Kantora (faqat Linebet) ====
 kantora_links = {
@@ -263,6 +281,7 @@ def broadcast_message(message):
 
 print("🤖 Bot ishga tushdi...")
 bot.infinity_polling()
+
 
 
 
